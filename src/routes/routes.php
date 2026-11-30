@@ -63,6 +63,12 @@ if (config('gemadigital.magic_link_login')) {
     });
 }
 
+// Vitals: like Laravel's /up, outside the web group, so a ping starts no session and the app's web middleware
+// adds nothing to the page (such as a cookie banner)
+Route::get('/vitals', VitalsController::class)
+    ->middleware('throttle:10,1')
+    ->name('vitals');
+
 // Public
 Route::group(['middleware' => 'web'], function () {
     // Session
@@ -81,11 +87,6 @@ Route::group(['middleware' => 'web'], function () {
     Route::get('/auth/callback/{driver}', [SocialiteController::class, 'callback'])
         ->where('driver', 'google|azure')
         ->name('socialite.callback');
-
-    // Vitals
-    Route::get('/vitals', VitalsController::class)
-        ->middleware('throttle:10,1')
-        ->name('vitals');
 
     // Pages
     // Route::get('{page}/{subs?}', [PageController::class, 'index'])

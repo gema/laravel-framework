@@ -3,6 +3,8 @@
 namespace GemaDigital\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +12,7 @@ use Throwable;
 
 class VitalsController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request): JsonResponse|Response
     {
         $data = Cache::remember('app:vitals', 300, fn (): array => [
             'status' => true,
@@ -22,7 +24,14 @@ class VitalsController extends Controller
             'timestamp' => now()->toIso8601String(),
         ]);
 
-        return response()->json($data);
+        // A browser gets a page, like Laravel's /up. Anything else gets the JSON, also with Accept */* (curl,
+        // monitors) or none: only a client that asks for HTML before JSON gets the page
+        $response = $request->prefers(['json', 'html']) === 'html'
+            ? response()->view('gemadigital::vitals', ['vitals' => $data])
+            : response()->json($data);
+
+        // One URL, two formats: caches keep them apart
+        return $response->setVary('Accept');
     }
 
     private function checkDb(): bool

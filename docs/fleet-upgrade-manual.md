@@ -500,7 +500,9 @@ Restante lista de verificação:
 | Grupo | Rotas |
 |---|---|
 | `admin/*` (middleware `web` + alias `admin` + `AdminOnly`) | `actions`, `impersonate/{id}`, `impersonate/leave`, `cache/clear`, `mail/test`, `maintenance/up`, `maintenance/down` |
-| públicas (`web`) | `session/flush`, `lang/{locale}`, `auth/redirect/{driver}`, `auth/callback/{driver}`, `vitals` |
+| públicas (`web`) | `session/flush`, `lang/{locale}`, `auth/redirect/{driver}`, `auth/callback/{driver}` |
+| pública, sem `web` (como o `/up` do Laravel) | `vitals`: JSON, ou uma página para quem pede HTML (um browser) |
+
 Com `gemadigital.build.enabled` a `true` há também o `admin/build` (§8.1). Com `MAGIC_LINK_LOGIN` a
 `true`, a framework regista ainda `admin/login`, `admin/login/code`, `admin/login/name`,
 `admin/login/restart`, `admin/login/link/{token}` e `admin/logout`, no lugar das rotas de autenticação
