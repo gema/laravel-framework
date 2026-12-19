@@ -25,8 +25,9 @@ class VitalsController extends Controller
         ]);
 
         // A browser gets a page, like Laravel's /up. Anything else gets the JSON, also with Accept */* (curl,
-        // monitors) or none: only a client that asks for HTML before JSON gets the page
-        $response = $request->prefers(['json', 'html']) === 'html'
+        // monitors) or none: only a client that asks for HTML before JSON gets the page. Apps that route here
+        // without the service provider (dont-discover) have no gemadigital views: they keep the JSON
+        $response = $request->prefers(['json', 'html']) === 'html' && view()->exists('gemadigital::vitals')
             ? response()->view('gemadigital::vitals', ['vitals' => $data])
             : response()->json($data);
 
