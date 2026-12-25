@@ -3,6 +3,7 @@
 namespace GemaDigital\Http\Controllers;
 
 use App\Models\User;
+use GemaDigital\Auth\FindsUserByEmail;
 use GemaDigital\Auth\MagicLink;
 use GemaDigital\Notifications\MagicLinkNotification;
 use Illuminate\Auth\Events\Registered;
@@ -22,6 +23,8 @@ use Throwable;
 
 class MagicLinkController extends Controller
 {
+    use FindsUserByEmail;
+
     /**
      * The login form, by steps: the email, then the code sent to it, then the name on a first login.
      */
@@ -46,11 +49,13 @@ class MagicLinkController extends Controller
         $this->throttle($request, $email);
 
         // New emails only get a code while registration is open
-        if ($this->user($email) || config('gemadigital.registration_open')) {
+        $user = $this->user($email);
+
+        if ($user || config('gemadigital.registration_open')) {
             $login = MagicLink::create($email);
 
             try {
-                Notification::route('mail', $email)->notify(new MagicLinkNotification($login['code'], $login['url']));
+                Notification::route('mail', $user->email ?? $email)->notify(new MagicLinkNotification($login['code'], $login['url']));
             } catch (Throwable $e) {
                 report($e);
                 MagicLink::forget($email);
@@ -243,7 +248,7 @@ class MagicLinkController extends Controller
 
     protected function user(string $email): ?User
     {
-        return User::query()->where('email', $email)->first();
+        return $this->userByEmail($email);
     }
 
     /**

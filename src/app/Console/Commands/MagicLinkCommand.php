@@ -2,12 +2,14 @@
 
 namespace GemaDigital\Console\Commands;
 
-use App\Models\User;
+use GemaDigital\Auth\FindsUserByEmail;
 use GemaDigital\Auth\MagicLink;
 use Illuminate\Console\Command;
 
 class MagicLinkCommand extends Command
 {
+    use FindsUserByEmail;
+
     /**
      * The name and signature of the console command.
      */
@@ -32,7 +34,7 @@ class MagicLinkCommand extends Command
             return self::FAILURE;
         }
 
-        if (! config('gemadigital.registration_open') && ! User::query()->where('email', $email)->exists()) {
+        if (! config('gemadigital.registration_open') && ! $this->userByEmail($email)) {
             $this->error('There is no user with this email and registration is closed.');
 
             return self::FAILURE;

@@ -3,6 +3,7 @@
 namespace GemaDigital\Http\Controllers;
 
 use App\Models\User;
+use GemaDigital\Auth\FindsUserByEmail;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controller;
@@ -15,6 +16,8 @@ use Laravel\Socialite\Two\User as OAuthTwoUser;
 
 class SocialiteController extends Controller
 {
+    use FindsUserByEmail;
+
     /**
      * Redirect the user to the socialite login page.
      */
@@ -37,9 +40,7 @@ class SocialiteController extends Controller
         $inAllowedDomains = in_array(Str::afterLast($socialUser->getEmail(), '@'), config('gemadigital.auto_admin_domains', []));
 
         // Find user
-        $user = User::query()
-            ->where('email', $socialUser->getEmail())
-            ->first();
+        $user = $this->userByEmail($socialUser->getEmail());
 
         if (! $user) {
             if (! config('gemadigital.registration_open') && ! $inAllowedDomains) {
