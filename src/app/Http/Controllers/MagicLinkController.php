@@ -242,7 +242,7 @@ class MagicLinkController extends Controller
         }
 
         foreach (array_keys($limits) as $key) {
-            RateLimiter::hit($key, 600);
+            RateLimiter::increment($key, 600);
         }
     }
 

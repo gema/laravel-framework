@@ -60,7 +60,7 @@ class MagicLink
         }
 
         // Counted before comparing, so tries sent at the same time count too
-        if (RateLimiter::hit('gemadigital:magic-link:attempts:'.$pending['token'], self::MINUTES * 60) > self::ATTEMPTS) {
+        if (RateLimiter::increment('gemadigital:magic-link:attempts:'.$pending['token'], self::MINUTES * 60) > self::ATTEMPTS) {
             self::forget($email);
 
             return null;
