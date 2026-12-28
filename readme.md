@@ -36,6 +36,11 @@ $ php artisan mail:test email@example.com --mailer=microsoft-graph
 
 The Admin Actions also have a button for it, with the default mailer, that asks for the address and suggests the admin's own.
 
+Sends a test error to the dashboard and says what it answered (see [Errors to a dashboard](#errors-to-a-dashboard))
+``` bash
+$ php artisan errors:test
+```
+
 ## Admin Actions
 
 Buttons for admins, on the `admin/actions` page (in the user menu) or wherever `@include('gemadigital::admin.actions_buttons')` puts them, such as the dashboard:
@@ -60,6 +65,43 @@ MICROSOFT_GRAPH_SENDER=
 When the `MICROSOFT_GRAPH_*` keys are empty, the `AZURE_*` ones of the Azure login are used. A `microsoft-graph` mailer in the app's `config/mail.php` overrides these values. The Entra ID app needs the `Mail.Send` application permission, restricted to the sending mailbox. Each message goes in a single request, so attachments are limited to about 3 MB.
 
 `php artisan mail:test email@example.com --mailer=microsoft-graph` tries it before `MAIL_MAILER` changes.
+
+## Errors to a dashboard
+
+What an app logs as `error`, `critical`, `alert` or `emergency`, the exceptions included, can also go to a dashboard, with no change to the app nor to its log channels. It starts when the server has the dashboard's URL and key, for all of its sites, in `/etc/gemadigital/logs.json`, which PHP must be able to read
+``` json
+{"url": "https://dashboard.example.com/api/errors", "key": "the dashboard's key"}
+```
+
+`php artisan errors:test` tries it, and `errors` in the JSON of `/vitals` says whether the site is sending. The `local` and `testing` environments never do. Optional, in `.env`
+```
+# Keeps the errors of this site out of the dashboard
+LOG_DASHBOARD=false
+# Only for sites on servers without the file
+LOG_DASHBOARD_URL=
+LOG_DASHBOARD_KEY=
+```
+
+Each error has its message and class, where it was in the app's code, the calls that led there, the simple values of its context, and the host, method and route pattern of the request, or the job or command. It never has the request's body, headers, cookies, user or real URL, nor the arguments of the functions. Queries go without their values. Emails, tokens, passwords, IPs and numbers with 9 digits or more become `***`, and so does what is under keys such as `name`, `phone` or `address`. Nothing tells someone's name in the middle of a sentence, so keep it out of the messages.
+
+The errors wait until the response is out, or for the next minute in long commands and queue workers. The ones that repeat go the 1st, 2nd, 4th, 8th... time in each minute, with how many there were. The site doesn't notice a dashboard that is down: it gives up after 2 seconds, and waits 5 minutes before trying again. That is with PHP-FPM; other servers may only close the connection after those 2 seconds.
+
+The dashboard gets a `POST` with the key as the bearer token, up to 20 errors in 256 KB, and answers with any 2xx
+``` json
+{
+    "v": 1, "app": "Shop", "url": "https://shop.example.com", "env": "production",
+    "site": "shop.example.com", "server": "web-1", "php": "8.4.12", "laravel": "13.48.0",
+    "errors": [{
+        "level": "error", "count": 4, "class": "RuntimeException", "message": "Could not charge ***",
+        "file": "app/Services/Orders.php", "line": 88, "function": "App\\Services\\Orders::create",
+        "trace": [{"file": "app/Services/Orders.php", "line": 88, "function": "App\\Services\\Orders::create"}],
+        "context": {"order": 123},
+        "host": "shop.example.com", "method": "POST", "route": "orders/{order}", "job": null, "command": null
+    }]
+}
+```
+
+The framework also keeps Discord from breaking what was logging. The channels of `marvinlabs/laravel-discord-logger` always ignore their own exceptions, and give up after 5 seconds.
 
 ## Avatar
 

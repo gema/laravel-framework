@@ -2,6 +2,7 @@
 
 namespace GemaDigital\Http\Controllers;
 
+use GemaDigital\Logging\DashboardReporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,6 +25,9 @@ class VitalsController extends Controller
             'timestamp' => now()->toIso8601String(),
         ]);
 
+        // Not cached, to see at once that the server got its key
+        $data['errors'] = $this->sendsErrors();
+
         // A browser gets a page, like Laravel's /up. Anything else gets the JSON, also with Accept */* (curl,
         // monitors) or none: only a client that asks for HTML before JSON gets the page. Apps that route here
         // without the service provider (dont-discover) have no gemadigital views: they keep the JSON
@@ -44,6 +48,14 @@ class VitalsController extends Controller
         } catch (Throwable) {
             return false;
         }
+    }
+
+    /**
+     * Whether the site's errors go to the dashboard: never in apps without the service provider.
+     */
+    private function sendsErrors(): bool
+    {
+        return app()->bound(DashboardReporter::class) && app(DashboardReporter::class)->target() !== null;
     }
 
     private function checkStorage(): float

@@ -2,18 +2,26 @@
 
 namespace GemaDigital;
 
+use Closure;
 use GemaDigital\Auth\MagicLink;
 use GemaDigital\Console\Commands\DuplicateCommand;
+use GemaDigital\Console\Commands\ErrorsTestCommand;
 use GemaDigital\Console\Commands\ExportJsonsCommand;
 use GemaDigital\Console\Commands\MagicLinkCommand;
 use GemaDigital\Console\Commands\MailTestCommand;
 use GemaDigital\Console\Commands\PackageCommand;
 use GemaDigital\Console\Commands\PublishCommand;
 use GemaDigital\Helpers\QueryLogger;
+use GemaDigital\Logging\DashboardReporter;
+use GemaDigital\Logging\QuickCurl;
 use GemaDigital\Mail\MicrosoftGraphTransport;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Mail\MailManager;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +29,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Throwable;
 
 class GemaDigitalServiceProvider extends ServiceProvider
 {
@@ -36,6 +45,7 @@ class GemaDigitalServiceProvider extends ServiceProvider
         ExportJsonsCommand::class,
         MagicLinkCommand::class,
         MailTestCommand::class,
+        ErrorsTestCommand::class,
     ];
 
     /**
@@ -73,6 +83,8 @@ class GemaDigitalServiceProvider extends ServiceProvider
 
         $this->registerSocialiteDrivers();
 
+        $this->bootDiscordLogger();
+
         $this->bootMagicLinkLogin();
 
         // Blade directives
@@ -100,6 +112,9 @@ class GemaDigitalServiceProvider extends ServiceProvider
         if (config('gemadigital.magic_link_login')) {
             config(['backpack.base.setup_auth_routes' => false]);
         }
+
+        // From here on, for the errors while the app starts to go too
+        $this->registerDashboardReporter();
     }
 
     /**
@@ -144,6 +159,61 @@ class GemaDigitalServiceProvider extends ServiceProvider
         if (class_exists('SocialiteProviders\Azure\AzureExtendSocialite')) {
             Event::listen('SocialiteProviders\Manager\SocialiteWasCalled', 'SocialiteProviders\Azure\AzureExtendSocialite@handle');
         }
+    }
+
+    /**
+     * Errors to the dashboard: from the event of each log message rather than with a channel, which every app would
+     * have to add to its own log stack.
+     */
+    protected function registerDashboardReporter(): void
+    {
+        if (! DashboardReporter::enabled()) {
+            return;
+        }
+
+        $this->app->singleton(DashboardReporter::class);
+
+        // What fails in the reporter stays in it: neither the app nor its log know
+        $quietly = fn (Closure $do): Closure => function (mixed $event = null) use ($do): void {
+            try {
+                $do($this->app->make(DashboardReporter::class), $event);
+            } catch (Throwable) {
+            }
+        };
+
+        Event::listen(MessageLogged::class, $quietly(fn (DashboardReporter $reporter, MessageLogged $event) => $reporter->record($event)));
+        Event::listen(JobProcessing::class, $quietly(fn (DashboardReporter $reporter, JobProcessing $event) => $reporter->jobStarted($event->job)));
+        Event::listen(JobProcessed::class, $quietly(fn (DashboardReporter $reporter) => $reporter->jobFinished()));
+        Event::listen(Looping::class, $quietly(fn (DashboardReporter $reporter) => $reporter->betweenJobs()));
+
+        // After the response and, for what is logged later than that, when PHP ends: Laravel logs the fatal errors then
+        $this->app->terminating($quietly(fn (DashboardReporter $reporter) => $reporter->requestEnded()));
+        register_shutdown_function($quietly(fn (DashboardReporter $reporter) => $reporter->flush()));
+    }
+
+    /**
+     * Discord being down must not break what the app was doing when it logged something: on its own, the logger throws
+     * the error at the app and waits for an answer with no limit. (marvinlabs/laravel-discord-logger)
+     */
+    protected function bootDiscordLogger(): void
+    {
+        // Bound by the package's register(), which is over by now whichever comes first
+        $webhook = 'MarvinLabs\DiscordLogger\Contracts\DiscordWebHook';
+
+        if (! $this->app->bound($webhook)) {
+            return;
+        }
+
+        foreach (config('logging.channels', []) as $name => $channel) {
+            if (($channel['via'] ?? null) === 'MarvinLabs\DiscordLogger\Logger') {
+                config(["logging.channels.$name.ignore_exceptions" => true]);
+            }
+        }
+
+        $this->app->bind($webhook, fn ($app, array $options) => $app->make('MarvinLabs\DiscordLogger\Discord\GuzzleWebHook', [
+            'http' => QuickCurl::client(['connect_timeout' => 2, 'timeout' => 5]),
+            'url' => $options['url'],
+        ]));
     }
 
     /**

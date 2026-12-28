@@ -32,3 +32,6 @@ jobs:
 
       - name: "PHP Stan Analyse"
         run: "composer analyse"
+
+      - name: "Tests"
+        run: "composer test"

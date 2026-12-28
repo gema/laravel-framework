@@ -456,6 +456,29 @@ Por omissão está desligado e nada muda; o `.env.example` do boilerplate já o 
 - Os botões deixaram de ter a classe `ajax`: com o `build_button` na mesma página, cada clique fazia dois
   pedidos.
 
+**Na própria v17 (28/12/2026)** — os erros passam a ir também para um dashboard, e o Discord em baixo deixa
+de partir a app:
+
+- Vai tudo o que a app regista como `error`, `critical`, `alert` ou `emergency`, incluindo as exceções, sem
+  mexer no `LOG_STACK` nem no `config/logging.php`. **Só começa quando o servidor tiver o ficheiro**
+  `/etc/gemadigital/logs.json`, com o endereço e a chave do dashboard, que serve todos os sites desse
+  servidor. Sem ele, cada erro só custa ver que o ficheiro não existe.
+- `php artisan errors:test` envia um erro de teste e diz o que o dashboard respondeu. O JSON do `/vitals`
+  ganha o campo `errors`, que diz se o site está a enviar.
+- No `.env`, `LOG_DASHBOARD=false` desliga o envio desse site. `LOG_DASHBOARD_URL` e `LOG_DASHBOARD_KEY` são
+  só para sites em servidores sem o ficheiro. Com `APP_ENV` a `local` ou `testing` nunca envia.
+- O envio é feito depois da resposta, entre jobs ou de minuto a minuto nos comandos longos, e desiste ao fim
+  de 2 segundos. Se falhar, o site não dá por nada e só volta a tentar passados 5 minutos. Um erro que se
+  repete vai cada vez menos vezes em cada minuto (a 1.ª, 2.ª, 4.ª, 8.ª…), com a contagem.
+- Nunca vão o corpo do pedido, os cabeçalhos, os cookies, o utilizador, o URL real nem os argumentos das
+  funções. As queries vão sem os valores. Emails, tokens, palavras-passe, IPs e números com 9 ou mais
+  algarismos passam a `***`, tal como o que está em chaves como `name`, `nif` ou `morada`. O nome de uma
+  pessoa a meio de uma frase não dá para detetar: não o pôr nas mensagens.
+- **O Discord muda logo com o `composer update`**, mesmo sem o ficheiro. Os canais do
+  `marvinlabs/laravel-discord-logger` passam a ignorar sempre as próprias exceções (o
+  `LOG_DISCORD_IGNORE_EXCEPTIONS` deixa de contar) e a desistir ao fim de 5 segundos. Antes, com o Discord em
+  baixo, o pedido que registava alguma coisa dava erro 500, ou ficava à espera sem limite.
+
 ### 8.2 O que a v17 espera da app
 
 `app/Providers/AppServiceProvider.php`:

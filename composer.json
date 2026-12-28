@@ -23,7 +23,8 @@
         "rector/rector": "^2.2",
         "larastan/larastan": "^3.9",
         "laravel/pint": "^1.26",
-        "laravel/tinker": "^3.0"
+        "laravel/tinker": "^3.0",
+        "orchestra/testbench": "^11.0"
     },
     "repositories": [
         {
@@ -43,10 +44,7 @@
     "autoload-dev": {
         "psr-4": {
             "GemaDigital\\Tests\\": "tests"
-        },
-        "files": [
-            "src\\_ide_helper.php"
-        ]
+        }
     },
     "extra": {
         "laravel": {
@@ -67,6 +65,9 @@
         ],
         "rector": [
             "vendor/bin/rector"
+        ],
+        "test": [
+            "vendor/bin/phpunit"
         ]
     },
     "suggest": {

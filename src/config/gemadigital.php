@@ -54,4 +54,12 @@ return [
             // 'SQLSTATE[HY000] [2002] Connection refused',
         ],
     ],
+
+    // Errors go to a dashboard too, besides the log channels. Its URL and key come from a file on the server
+    // (/etc/gemadigital/logs.json), so the ones here are only for sites on servers without it
+    'logs' => [
+        'dashboard' => env('LOG_DASHBOARD', true),
+        'url' => env('LOG_DASHBOARD_URL'),
+        'key' => env('LOG_DASHBOARD_KEY'),
+    ],
 ];
